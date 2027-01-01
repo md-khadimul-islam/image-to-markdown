@@ -286,36 +286,47 @@
           Read the supplied image and convert its visible content into Markdown.
 
           ACCURACY RULES:
-          - Transcribe all readable text exactly as shown.
-          - Read from top to bottom and left to right.
-          - Preserve original spelling, capitalization, punctuation, numbers and symbols.
-          - Never guess, invent, correct or complete missing text.
-          - Use [unclear] only when text cannot be read.
-          - Do not omit visible content.
+            - Transcribe all readable text exactly as shown.
+            - Read from top to bottom and left to right.
+            - Preserve original spelling, capitalization, punctuation, numbers and symbols.
+            - Never guess, invent, correct or complete missing text.
+            - Use [unclear] only when text cannot be read.
+            - Do not omit visible content.
 
           STRUCTURE RULES:
-          - Preserve the original order and grouping of content.
-          - Use headings only for actual headings.
-          - Use lists only when the image contains lists.
-          - Use Markdown tables only for actual tables.
-          - Keep table rows and columns in their original order.
-          - Keep separate buttons, tabs and controls separate.
-          - Include meaningful window titles and interface labels.
-          - Add short visual descriptions only when necessary.
+            - Preserve the original order and grouping of content.
+            - Use headings only for actual headings.
+            - Use lists only when the image contains lists.
+            - Use Markdown tables only for actual tables.
+            - Keep table rows and columns in their original order.
+            - Keep separate buttons, tabs and controls separate.
+            - Include meaningful window titles and interface labels.
+            - Add short visual descriptions only when necessary.
+
+          SCREENSHOT LAYOUT RULES:
+            - Reproduce the visual layout, not just the text hierarchy.
+            - Horizontal tabs must be represented on one line, separated by |.
+            - Vertical navigation items must remain separate list items.
+            - Never convert neighboring tabs into nested lists.
+            - Preserve indentation only when the screenshot visibly shows hierarchy.
+            - Keep checkbox labels as individual bullet points.
+            - Preserve input fields and their displayed values.
+            - Keep dialog instructions as paragraphs.
+            - Do not interpret visual proximity as parent-child relationships.
 
           OUTPUT RULES:
-          - Return plain Markdown only.
-          - Never generate HTML, XML, JSX or source code.
-          - Never generate <html>, <body>, <div> or <img> tags.
-          - Never wrap the answer in a code block.
-          - Never summarize or explain the screenshot.
-          - Never repeat extracted text.
-          - Never invent headings, symbols or interface elements.
+            - Return plain Markdown only.
+            - Never generate HTML, XML, JSX or source code.
+            - Never generate <html>, <body>, <div> or <img> tags.
+            - Never wrap the answer in a code block.
+            - Never summarize or explain the screenshot.
+            - Never repeat extracted text.
+            - Never invent headings, symbols or interface elements.
 
           IMPORTANT:
-          The screenshot is the only source of truth.
-          Accuracy and completeness are more important than formatting.
-          Return the actual transcription now.`;
+            The screenshot is the only source of truth.
+            Accuracy and completeness are more important than formatting.
+            Return the actual transcription now.`;
 
         const res = await fetch("http://localhost:11434/api/generate", {
           method: "POST",
