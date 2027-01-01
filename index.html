@@ -280,35 +280,42 @@
       async function askOllama(file) {
         const model = $("model").value.trim() || "qwen2.5vl:3b";
 
-        prompt: `Convert this screenshot into accurate Markdown.
+        const prompt = `You are an accurate image-to-Markdown transcription engine.
 
-          PRIMARY RULE:
-          Transcribe what is actually visible. Do not summarize, guess, correct, or invent anything.
+          TASK:
+          Read the supplied image and convert its visible content into Markdown.
 
-          TEXT ACCURACY:
-          - Read all visible text from top to bottom and left to right.
-          - Preserve exact words, spelling, capitalization, numbers, punctuation, and symbols.
-          - Do not add characters or symbols that are not visible.
-          - If text is unclear, write [unclear] instead of guessing.
-          - Do not silently correct spelling mistakes.
+          ACCURACY RULES:
+          - Transcribe all readable text exactly as shown.
+          - Read from top to bottom and left to right.
+          - Preserve original spelling, capitalization, punctuation, numbers and symbols.
+          - Never guess, invent, correct or complete missing text.
+          - Use [unclear] only when text cannot be read.
+          - Do not omit visible content.
 
-          LAYOUT:
-          - Preserve headings, paragraphs, lists, and numbering.
+          STRUCTURE RULES:
+          - Preserve the original order and grouping of content.
+          - Use headings only for actual headings.
+          - Use lists only when the image contains lists.
           - Use Markdown tables only for actual tables.
-          - Keep table columns and rows in their original order.
-          - Represent separate buttons and controls separately.
-          - Preserve meaningful window titles, tabs, labels, and dialog text.
-          - Describe important visual elements briefly only when necessary to understand the screenshot.
+          - Keep table rows and columns in their original order.
+          - Keep separate buttons, tabs and controls separate.
+          - Include meaningful window titles and interface labels.
+          - Add short visual descriptions only when necessary.
 
-          STRICT OUTPUT:
-          - Do not use HTML or XML tags.
-          - Do not add introductory text, conclusions, or explanations.
-          - Do not repeat text.
-          - Do not create artificial headings or lists.
-          - Do not omit visible text.
-          - Output only the Markdown transcription.
+          OUTPUT RULES:
+          - Return plain Markdown only.
+          - Never generate HTML, XML, JSX or source code.
+          - Never generate <html>, <body>, <div> or <img> tags.
+          - Never wrap the answer in a code block.
+          - Never summarize or explain the screenshot.
+          - Never repeat extracted text.
+          - Never invent headings, symbols or interface elements.
 
-          Accuracy is more important than presentation.`;
+          IMPORTANT:
+          The screenshot is the only source of truth.
+          Accuracy and completeness are more important than formatting.
+          Return the actual transcription now.`;
 
         const res = await fetch("http://localhost:11434/api/generate", {
           method: "POST",
@@ -316,8 +323,8 @@
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model,
-            prompt,
+            model: model,
+            prompt: prompt,
             images: [await base64(file)],
             stream: false,
             options: {
@@ -326,7 +333,7 @@
               repeat_penalty: 1.1,
               repeat_last_n: 64,
               num_ctx: 4096,
-              num_predict: 1536,
+              num_predict: 2048,
             },
           }),
         });
@@ -337,7 +344,7 @@
           throw new Error(data.error || `Ollama error: ${res.status}`);
         }
 
-        if (!data.response) {
+        if (!data.response || !data.response.trim()) {
           throw new Error("Ollama returned an empty response.");
         }
 
