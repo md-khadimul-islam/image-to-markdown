@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Image to Markdown</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #eef1fb;
+        --card: #fff;
+        --ink: #171a33;
+        --mute: #5c6184;
+        --line: #d6daee;
+        --acc: #4f46e5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #0f1120;
+          --card: #1a1d33;
+          --ink: #eceefb;
+          --mute: #a3a8cc;
+          --line: #333859;
+          --acc: #8b85ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 2rem 1rem;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 46rem;
+        margin: auto;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: clamp(1rem, 5vw, 2.5rem);
+        box-shadow: 0 20px 50px #17206015;
+      }
+      h1 {
+        margin: 0;
+        font-size: 2rem;
+        letter-spacing: -0.02em;
+      }
+      .sub,
+      #status {
+        color: var(--mute);
+      }
+      div {
+        margin: 1rem 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+      label {
+        flex: 1 1 11rem;
+        font-size: 0.9rem;
+        color: var(--mute);
+      }
+      select,
+      input:not([type="file"]) {
+        display: block;
+        width: 100%;
+        margin-top: 0.25rem;
+      }
+      select,
+      input,
+      textarea,
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0.6rem 0.8rem;
+      }
+      #files {
+        width: 100%;
+        padding: 2rem 1rem;
+        border: 2px dashed var(--acc);
+        cursor: pointer;
+      }
+      #files::file-selector-button {
+        font: inherit;
+        background: var(--acc);
+        color: #fff;
+        border: 0;
+        border-radius: 8px;
+        padding: 0.5rem 1rem;
+        margin-right: 0.75rem;
+        cursor: pointer;
+      }
+      button {
+        cursor: pointer;
+        font-weight: 600;
+      }
+      #go {
+        background: var(--acc);
+        border-color: var(--acc);
+        color: #fff;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      :focus-visible {
+        outline: 3px solid var(--acc);
+        outline-offset: 2px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 22rem;
+        background: var(--bg);
+        font:
+          14px/1.6 ui-monospace,
+          monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Image to Markdown</h1>
+      <p class="sub">Turn images into text you can paste into any AI.</p>
+      <div>
+        <input
+          id="files"
+          aria-label="Choose images"
+          type="file"
+          accept="image/*"
+          multiple
+        />
+      </div>
+      <div>
+        <label
+          >Method
+          <select id="mode">
+            <option value="ocr">Free OCR (text only)</option>
+            <option value="ollama">Local AI (Ollama)</option>
+          </select></label
+        >
+        <label
+          >OCR language
+          <select id="lang">
+            <option value="eng">English</option>
+            <option value="ben">Bangla</option>
+            <option value="eng+ben">English + Bangla</option>
+          </select></label
+        >
+        <label>Ollama model <input id="model" value="qwen2.5vl" /></label>
+      </div>
+      <div>
+        <button id="go">Convert</button> <button id="copy">Copy</button>
+        <button id="save">Download README.md</button>
+      </div>
+      <p id="status" role="status"></p>
+      <textarea id="out" aria-label="Markdown result"></textarea>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const say = (t) => ($("status").textContent = t);
+      async function base64(file) {
+        const img = await createImageBitmap(file);
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        c.getContext("2d").drawImage(img, 0, 0);
+        return c.toDataURL("image/png").split(",")[1];
+      }
+      async function askOllama(file) {
+        const res = await fetch("http://localhost:11434/api/generate", {
+          method: "POST",
+          body: JSON.stringify({
+            model: $("model").value.trim(),
+            prompt:
+              "Convert this image to Markdown. Transcribe all text exactly, keep headings, lists, tables and code. Briefly describe charts or pictures. Output only the Markdown.",
+            images: [await base64(file)],
+            stream: false,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.status);
+        return data.response;
+      }
+      $("go").onclick = async () => {
+        const files = [...$("files").files];
+        if (!files.length) return say("Choose at least one image.");
+        $("go").disabled = true;
+        $("out").value = "";
+        let worker;
+        try {
+          if ($("mode").value === "ocr") {
+            say("Loading OCR…");
+            worker = await Tesseract.createWorker($("lang").value);
+          }
+          for (let i = 0; i < files.length; i++) {
+            say("Reading image " + (i + 1) + " of " + files.length + "…");
+            const text = worker
+              ? (await worker.recognize(files[i])).data.text
+              : await askOllama(files[i]);
+            $("out").value +=
+              "## " + files[i].name + "\n\n" + text.trim() + "\n\n";
+          }
+          say("Done.");
+        } catch (e) {
+          say(
+            "Failed: " +
+              (e.message || e) +
+              ($("mode").value === "ollama"
+                ? ". Check that Ollama is running, the model is installed and OLLAMA_ORIGINS allows this site."
+                : ""),
+          );
+        } finally {
+          if (worker) await worker.terminate();
+          $("go").disabled = false;
+        }
+      };
+      $("copy").onclick = () =>
+        navigator.clipboard.writeText($("out").value).then(
+          () => say("Copied."),
+          () => say("Select the text and copy it."),
+        );
+      $("save").onclick = () => {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([$("out").value], { type: "text/markdown" }),
+        );
+        a.download = "README.md";
+        a.click();
+      };
+    </script>
+  </body>
+</html>
