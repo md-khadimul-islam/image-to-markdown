@@ -124,6 +124,27 @@
           14px/1.6 ui-monospace,
           monospace;
       }
+      .thumb {
+        position: relative;
+      }
+      .thumb img {
+        width: 90px;
+        height: 90px;
+        object-fit: cover;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        display: block;
+      }
+      .thumb button {
+        position: absolute;
+        top: -8px;
+        right: -8px;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border-radius: 50%;
+        line-height: 1;
+      }
     </style>
   </head>
   <body>
@@ -139,6 +160,7 @@
           multiple
         />
       </div>
+      <div id="thumbs"></div>
       <div>
         <label
           >Method
@@ -158,7 +180,17 @@
         <label>Ollama model <input id="model" value="qwen2.5vl" /></label>
       </div>
       <div>
-        <button id="go">Convert</button> <button id="copy">Copy</button>
+        <button id="go">Convert</button> <button id="clear">Clear all</button>
+        <label style="flex: none"
+          ><input
+            type="checkbox"
+            id="enhance"
+            checked
+            style="display: inline; width: auto"
+          />
+          Enhance image</label
+        >
+        <button id="copy">Copy</button>
         <button id="save">Download README.md</button>
       </div>
       <p id="status" role="status"></p>
@@ -168,6 +200,61 @@
     <script>
       const $ = (id) => document.getElementById(id);
       const say = (t) => ($("status").textContent = t);
+      let picked = [],
+        busy = false;
+      function draw() {
+        $("thumbs").textContent = "";
+        picked.forEach((f, i) => {
+          const box = document.createElement("span"),
+            img = new Image(),
+            x = document.createElement("button");
+          box.className = "thumb";
+          img.src = URL.createObjectURL(f);
+          img.onload = () => URL.revokeObjectURL(img.src);
+          img.alt = f.name;
+          x.type = "button";
+          x.textContent = "×";
+          x.setAttribute("aria-label", "Remove " + f.name);
+          x.onclick = () => {
+            if (!busy) {
+              picked.splice(i, 1);
+              draw();
+            }
+          };
+          box.append(img, x);
+          $("thumbs").append(box);
+        });
+        say(picked.length + " image(s) selected.");
+      }
+      $("files").onchange = (e) => {
+        if (!busy) picked.push(...e.target.files);
+        e.target.value = "";
+        draw();
+      };
+      async function clean(file) {
+        const img = await createImageBitmap(file);
+        const k = Math.max(1, Math.min(3, 2400 / img.width));
+        const c = document.createElement("canvas");
+        c.width = img.width * k;
+        c.height = img.height * k;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        const d = g.getImageData(0, 0, c.width, c.height),
+          p = d.data;
+        let sum = 0;
+        for (let i = 0; i < p.length; i += 4) {
+          const v = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2];
+          p[i] = p[i + 1] = p[i + 2] = v;
+          sum += v;
+        }
+        if (sum / (p.length / 4) < 110)
+          for (let i = 0; i < p.length; i += 4)
+            p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
+        g.putImageData(d, 0, 0);
+        return c;
+      }
       async function base64(file) {
         const img = await createImageBitmap(file);
         const c = document.createElement("canvas");
@@ -192,9 +279,10 @@
         return data.response;
       }
       $("go").onclick = async () => {
-        const files = [...$("files").files];
+        const files = picked.slice();
         if (!files.length) return say("Choose at least one image.");
         $("go").disabled = true;
+        busy = true;
         $("out").value = "";
         let worker;
         try {
@@ -205,7 +293,11 @@
           for (let i = 0; i < files.length; i++) {
             say("Reading image " + (i + 1) + " of " + files.length + "…");
             const text = worker
-              ? (await worker.recognize(files[i])).data.text
+              ? (
+                  await worker.recognize(
+                    $("enhance").checked ? await clean(files[i]) : files[i],
+                  )
+                ).data.text
               : await askOllama(files[i]);
             $("out").value +=
               "## " + files[i].name + "\n\n" + text.trim() + "\n\n";
@@ -222,7 +314,15 @@
         } finally {
           if (worker) await worker.terminate();
           $("go").disabled = false;
+          busy = false;
         }
+      };
+      $("clear").onclick = () => {
+        if (busy) return;
+        picked = [];
+        draw();
+        $("out").value = "";
+        say("Cleared.");
       };
       $("copy").onclick = () =>
         navigator.clipboard.writeText($("out").value).then(
