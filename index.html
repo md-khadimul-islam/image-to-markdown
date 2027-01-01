@@ -280,29 +280,57 @@
       async function askOllama(file) {
         const model = $("model").value.trim() || "qwen2.5vl:3b";
 
+        const prompt = `You are an expert OCR and screenshot-to-Markdown converter.
+
+          Analyze the supplied image carefully and produce clean, accurate Markdown.
+
+          EXTRACTION RULES:
+          1. Extract text that is genuinely visible in the image.
+          2. Preserve the original meaning, wording, spelling, and important details.
+          3. Identify the main application, document, dialog, or window.
+          4. Organize content using appropriate Markdown headings and sections.
+          5. Convert actual tables into Markdown tables.
+          6. Preserve meaningful lists and code snippets.
+          7. For software screenshots, identify visible tabs, buttons, labels, fields, and status information.
+          8. Include relevant background-window information only when it contributes to understanding the screenshot.
+          9. Ignore irrelevant browser tabs, browser controls, and operating-system decorations.
+          10. Do not invent text, values, descriptions, or missing content.
+
+          IMPORTANT ANTI-REPETITION RULES:
+          - Never repeat the same text unnecessarily.
+          - Do not generate artificial numbered lists for individual OCR words.
+          - Do not split words into separate entries.
+          - Do not repeat short fragments such as "Go", "Ass", or "My" unless they are genuinely meaningful visible content.
+          - If the same visual pattern appears repeatedly because of an OCR or recognition error, do not reproduce the resulting repetition.
+          - Do not invent content to fill blank areas.
+          - If text is unclear, mark it as [Unclear text] rather than guessing.
+
+          OUTPUT RULES:
+          - Output only Markdown.
+          - Use concise, meaningful headings.
+          - Keep the original information and structure.
+          - Avoid unnecessary descriptions.
+          - Do not include an introduction, conclusion, or explanation about the conversion.
+
+          Accuracy is more important than output length.`;
+
         const res = await fetch("http://localhost:11434/api/generate", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: model,
-            prompt: `Analyze this image and convert its contents into accurate Markdown.
-
-Instructions:
-- Extract all visible text accurately.
-- Preserve headings, paragraphs, lists, and numbering.
-- Convert tables into Markdown tables.
-- Preserve code snippets in fenced code blocks.
-- Maintain the original document structure.
-- Describe meaningful diagrams, charts, and images briefly.
-- Do not invent missing or unclear text.
-- Output only Markdown, without introductory explanations.`,
+            model,
+            prompt,
             images: [await base64(file)],
             stream: false,
             options: {
               temperature: 0.1,
+              top_p: 0.9,
+              repeat_penalty: 1.15,
+              repeat_last_n: 128,
               num_ctx: 4096,
+              num_predict: 2048,
             },
           }),
         });
@@ -313,7 +341,11 @@ Instructions:
           throw new Error(data.error || `Ollama error: ${res.status}`);
         }
 
-        return data.response;
+        if (!data.response) {
+          throw new Error("Ollama returned an empty response.");
+        }
+
+        return data.response.trim();
       }
 
       $("go").onclick = async () => {
