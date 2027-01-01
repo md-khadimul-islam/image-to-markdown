@@ -280,43 +280,35 @@
       async function askOllama(file) {
         const model = $("model").value.trim() || "qwen2.5vl:3b";
 
-        const prompt = `You are an accurate screenshot transcription and Markdown conversion engine.
+        prompt: `Convert this screenshot into accurate Markdown.
 
-          Your task is to transcribe the image, NOT summarize it.
+          PRIMARY RULE:
+          Transcribe what is actually visible. Do not summarize, guess, correct, or invent anything.
 
-          PRIMARY OBJECTIVE:
-          Preserve as much genuinely visible information as possible while maintaining accuracy.
+          TEXT ACCURACY:
+          - Read all visible text from top to bottom and left to right.
+          - Preserve exact words, spelling, capitalization, numbers, punctuation, and symbols.
+          - Do not add characters or symbols that are not visible.
+          - If text is unclear, write [unclear] instead of guessing.
+          - Do not silently correct spelling mistakes.
 
-          INSTRUCTIONS:
+          LAYOUT:
+          - Preserve headings, paragraphs, lists, and numbering.
+          - Use Markdown tables only for actual tables.
+          - Keep table columns and rows in their original order.
+          - Represent separate buttons and controls separately.
+          - Preserve meaningful window titles, tabs, labels, and dialog text.
+          - Describe important visual elements briefly only when necessary to understand the screenshot.
 
-          1. Read the screenshot from top to bottom and left to right.
-          2. Extract all clearly readable text.
-          3. Preserve the original wording, capitalization, punctuation, and numbers.
-          4. Maintain the visual hierarchy and grouping of the interface.
-          5. Keep separate buttons, labels, tabs, fields, and list entries separate.
-          6. Represent tables using Markdown tables when their row and column structure is clear.
-          7. Include partially visible text if it is readable.
-          8. Include background-window text only when it is genuinely visible.
-          9. Do not summarize, paraphrase, or shorten the original content.
-          10. Do not invent text to complete clipped or unreadable sentences.
-
-          ANTI-REPETITION:
-          - Never generate repetitive text that is not supported by the screenshot.
-          - Do not create artificial sequences or repeat OCR fragments.
-          - However, preserve genuine repeated text when it actually appears multiple times in the image.
-          - Do not remove visible content merely because it resembles another label.
-
-          OUTPUT FORMAT:
-          - Use Markdown headings for distinct windows or sections.
-          - Use separate list entries for separate interface elements.
-          - Preserve table columns and rows.
-          - Do not combine unrelated elements into one line.
-          - Mark unreadable text as [Unclear].
+          STRICT OUTPUT:
+          - Do not use HTML or XML tags.
+          - Do not add introductory text, conclusions, or explanations.
+          - Do not repeat text.
+          - Do not create artificial headings or lists.
+          - Do not omit visible text.
           - Output only the Markdown transcription.
 
-          IMPORTANT:
-          Completeness and visual accuracy take priority over brevity.
-          Do not turn the screenshot into a summary.`;
+          Accuracy is more important than presentation.`;
 
         const res = await fetch("http://localhost:11434/api/generate", {
           method: "POST",
@@ -331,10 +323,10 @@
             options: {
               temperature: 0.1,
               top_p: 0.9,
-              repeat_penalty: 1.15,
-              repeat_last_n: 128,
+              repeat_penalty: 1.1,
+              repeat_last_n: 64,
               num_ctx: 4096,
-              num_predict: 2048,
+              num_predict: 1536,
             },
           }),
         });
