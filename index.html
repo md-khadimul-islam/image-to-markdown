@@ -263,21 +263,46 @@
         c.getContext("2d").drawImage(img, 0, 0);
         return c.toDataURL("image/png").split(",")[1];
       }
+
       async function askOllama(file) {
+        const model = $("model").value.trim() || "qwen2.5vl:3b";
+
         const res = await fetch("http://localhost:11434/api/generate", {
           method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
-            model: $("model").value.trim(),
-            prompt:
-              "Convert this image to Markdown. Transcribe all text exactly, keep headings, lists, tables and code. Briefly describe charts or pictures. Output only the Markdown.",
+            model: model,
+            prompt: `Analyze this image and convert its contents into accurate Markdown.
+
+Instructions:
+- Extract all visible text accurately.
+- Preserve headings, paragraphs, lists, and numbering.
+- Convert tables into Markdown tables.
+- Preserve code snippets in fenced code blocks.
+- Maintain the original document structure.
+- Describe meaningful diagrams, charts, and images briefly.
+- Do not invent missing or unclear text.
+- Output only Markdown, without introductory explanations.`,
             images: [await base64(file)],
             stream: false,
+            options: {
+              temperature: 0.1,
+              num_ctx: 4096,
+            },
           }),
         });
+
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || res.status);
+
+        if (!res.ok) {
+          throw new Error(data.error || `Ollama error: ${res.status}`);
+        }
+
         return data.response;
       }
+
       $("go").onclick = async () => {
         const files = picked.slice();
         if (!files.length) return say("Choose at least one image.");
