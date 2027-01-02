@@ -280,53 +280,52 @@
       async function askOllama(file) {
         const model = $("model").value.trim() || "qwen2.5vl:3b";
 
-        const prompt = `You are an accurate image-to-Markdown transcription engine.
+        const prompt = `Convert the supplied screenshot into accurate Markdown.
 
-          TASK:
-          Read the supplied image and convert its visible content into Markdown.
+          ROLE:
+          You are an OCR and screenshot transcription engine, not a summarizer.
 
-          ACCURACY RULES:
-            - Transcribe all readable text exactly as shown.
-            - Read from top to bottom and left to right.
-            - Preserve original spelling, capitalization, punctuation, numbers and symbols.
-            - Never guess, invent, correct or complete missing text.
-            - Use [unclear] only when text cannot be read.
-            - Do not omit visible content.
+          1. TEXT RECOGNITION
+          - Extract all readable visible text.
+          - Preserve exact wording, spelling, capitalization, punctuation and numbers.
+          - Read in visual order: top to bottom, left to right.
+          - Never invent missing text or correct spelling.
+          - Use [unclear] only for genuinely unreadable text.
+          - Do not include content outside the visible screenshot.
 
-          STRUCTURE RULES:
-            - Preserve the original order and grouping of content.
-            - Use headings only for actual headings.
-            - Use lists only when the image contains lists.
-            - Use Markdown tables only for actual tables.
-            - Keep table rows and columns in their original order.
-            - Keep separate buttons, tabs and controls separate.
-            - Include meaningful window titles and interface labels.
-            - Add short visual descriptions only when necessary.
+          2. LAYOUT RECOGNITION
+          - Preserve the actual visual grouping and reading order.
+          - Do not confuse nearby elements with parent-child relationships.
+          - Horizontal tabs belong on one line, separated by |.
+          - Window titles should be headings when appropriate.
+          - Use headings only for actual section headings.
+          - Use lists for actual lists or clearly grouped settings.
+          - Use tables only when the screenshot contains a genuine table.
+          - Keep buttons together, separated by |.
+          - Keep labels beside their corresponding values.
+          - Preserve checkbox states only when clearly visible.
+          - Never move settings into unrelated sections.
 
-          SCREENSHOT LAYOUT RULES:
-            - Reproduce the visual layout, not just the text hierarchy.
-            - Horizontal tabs must be represented on one line, separated by |.
-            - Vertical navigation items must remain separate list items.
-            - Never convert neighboring tabs into nested lists.
-            - Preserve indentation only when the screenshot visibly shows hierarchy.
-            - Keep checkbox labels as individual bullet points.
-            - Preserve input fields and their displayed values.
-            - Keep dialog instructions as paragraphs.
-            - Do not interpret visual proximity as parent-child relationships.
+          3. MARKDOWN FORMATTING
+          - Use simple, readable Markdown.
+          - Avoid unnecessary headings and nested lists.
+          - Do not turn an entire interface into a table.
+          - Do not add descriptions unless a visual element needs explanation.
+          - Do not repeat text.
 
-          OUTPUT RULES:
-            - Return plain Markdown only.
-            - Never generate HTML, XML, JSX or source code.
-            - Never generate <html>, <body>, <div> or <img> tags.
-            - Never wrap the answer in a code block.
-            - Never summarize or explain the screenshot.
-            - Never repeat extracted text.
-            - Never invent headings, symbols or interface elements.
+          4. STRICT OUTPUT
+          - Output Markdown only.
+          - Never output HTML, XML or JSX.
+          - Never output source code.
+          - Never wrap the answer in a code fence.
+          - No introduction, conclusion or explanation.
+          - Do not guess the layout or missing information.
 
-          IMPORTANT:
-            The screenshot is the only source of truth.
-            Accuracy and completeness are more important than formatting.
-            Return the actual transcription now.`;
+          PRIORITY:
+          First preserve the screenshot's actual text and layout.
+          Then format it using the simplest appropriate Markdown.
+
+          Return the transcription only.`;
 
         const res = await fetch("http://localhost:11434/api/generate", {
           method: "POST",
@@ -334,8 +333,8 @@
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: model,
-            prompt: prompt,
+            model,
+            prompt,
             images: [await base64(file)],
             stream: false,
             options: {
@@ -359,7 +358,21 @@
           throw new Error("Ollama returned an empty response.");
         }
 
-        return data.response.trim();
+        let output = data.response.trim();
+
+        // Remove an accidental outer Markdown code fence.
+        output = output.replace(
+          /^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i,
+          "$1",
+        );
+
+        // Normalize line endings and excessive blank lines.
+        output = output
+          .replace(/\r\n/g, "\n")
+          .replace(/\n{3,}/g, "\n\n")
+          .trim();
+
+        return output;
       }
 
       $("go").onclick = async () => {
