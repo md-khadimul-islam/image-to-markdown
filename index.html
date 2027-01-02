@@ -3,7 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Image to Markdown</title>
+    <meta name="theme-color" content="#10131c" />
+    <title>Image & PDF to Markdown</title>
+    <meta
+      name="description"
+      content="Convert screenshots, images and PDF pages into clean Markdown using your local Ollama AI model."
+    />
     <!-- Google Analytics -->
     <script
       async
@@ -17,325 +22,1079 @@
       gtag("js", new Date());
       gtag("config", "G-EQ8G87M5ZG");
     </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+
     <style>
       :root {
-        color-scheme: light;
-        --bg: #eef1fb;
-        --card: #fff;
-        --ink: #171a33;
-        --mute: #5c6184;
-        --line: #d6daee;
-        --acc: #4f46e5;
+        color-scheme: dark;
+        --bg: #0b0e14;
+        --surface: #121722;
+        --surface-2: #171e2b;
+        --surface-3: #202a3a;
+        --text: #edf2fa;
+        --muted: #96a2b5;
+        --line: #293447;
+        --accent: #8b7cff;
+        --accent-2: #6c5ce7;
+        --accent-soft: rgba(139, 124, 255, 0.13);
+        --success: #40c99a;
+        --danger: #ff7185;
+        --shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          color-scheme: dark;
-          --bg: #0f1120;
-          --card: #1a1d33;
-          --ink: #eceefb;
-          --mute: #a3a8cc;
-          --line: #333859;
-          --acc: #8b85ff;
-        }
+      [data-theme="light"] {
+        color-scheme: light;
+        --bg: #f3f5fb;
+        --surface: #ffffff;
+        --surface-2: #f7f8fc;
+        --surface-3: #edf0f8;
+        --text: #1c2332;
+        --muted: #69758a;
+        --line: #e0e5ef;
+        --accent: #6758df;
+        --accent-2: #5546ce;
+        --accent-soft: rgba(103, 88, 223, 0.09);
+        --success: #168c68;
+        --danger: #d94c64;
+        --shadow: 0 24px 70px rgba(29, 39, 67, 0.09);
       }
       * {
         box-sizing: border-box;
       }
       body {
         margin: 0;
-        padding: 2rem 1rem;
-        background: var(--bg);
-        color: var(--ink);
+        min-height: 100vh;
+        background:
+          radial-gradient(
+            ellipse at 15% 0%,
+            rgba(108, 92, 231, 0.13),
+            transparent 35%
+          ),
+          var(--bg);
+        color: var(--text);
         font:
-          16px/1.5 system-ui,
+          15px/1.55 "DM Sans",
+          system-ui,
           sans-serif;
+        transition:
+          background 0.2s,
+          color 0.2s;
       }
-      main {
-        max-width: 46rem;
-        margin: auto;
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 20px;
-        padding: clamp(1rem, 5vw, 2.5rem);
-        box-shadow: 0 20px 50px #17206015;
+      button,
+      input,
+      textarea {
+        font: inherit;
       }
-      h1 {
-        margin: 0;
-        font-size: 2rem;
+      button {
+        color: inherit;
+      }
+      .shell {
+        width: min(1120px, calc(100% - 36px));
+        margin: 0 auto;
+        padding: 34px 0 48px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        margin-bottom: 34px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+      }
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        flex: 0 0 42px;
+        border-radius: 14px;
+        color: white;
+        font-size: 20px;
+        font-weight: 700;
+        background: linear-gradient(135deg, #9b8cff, #5d4bd2);
+        box-shadow: 0 8px 24px #7968ed45;
+      }
+      .brand-name {
+        font-size: 15px;
+        font-weight: 700;
         letter-spacing: -0.02em;
       }
-      .sub,
-      #status {
-        color: var(--mute);
+      .brand-caption {
+        color: var(--muted);
+        font-size: 12px;
       }
-      div {
-        margin: 1rem 0;
+      .header-actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
+        align-items: center;
+        gap: 10px;
       }
-      label {
-        flex: 1 1 11rem;
-        font-size: 0.9rem;
-        color: var(--mute);
-      }
-      select,
-      input:not([type="file"]) {
-        display: block;
-        width: 100%;
-        margin-top: 0.25rem;
-      }
-      select,
-      input,
-      textarea,
-      button {
-        font: inherit;
-        color: var(--ink);
-        background: var(--card);
+      .icon-btn,
+      .subtle-btn {
         border: 1px solid var(--line);
-        border-radius: 10px;
-        padding: 0.6rem 0.8rem;
-      }
-      #files {
-        width: 100%;
-        padding: 2rem 1rem;
-        border: 2px dashed var(--acc);
+        background: var(--surface);
+        border-radius: 11px;
+        min-height: 39px;
+        padding: 0 12px;
         cursor: pointer;
       }
-      #files::file-selector-button {
-        font: inherit;
-        background: var(--acc);
-        color: #fff;
-        border: 0;
-        border-radius: 8px;
-        padding: 0.5rem 1rem;
-        margin-right: 0.75rem;
-        cursor: pointer;
+      .icon-btn {
+        width: 40px;
+        padding: 0;
+        font-size: 17px;
       }
-      button {
-        cursor: pointer;
+      .icon-btn:hover,
+      .subtle-btn:hover {
+        border-color: var(--accent);
+      }
+      .hero {
+        margin: 0 auto 28px;
+        max-width: 760px;
+        text-align: center;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 11px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 12px;
         font-weight: 600;
       }
-      #go {
-        background: var(--acc);
-        border-color: var(--acc);
-        color: #fff;
+      .pulse {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--success);
+        box-shadow: 0 0 0 4px
+          color-mix(in srgb, var(--success) 16%, transparent);
       }
-      button:disabled {
-        opacity: 0.5;
-        cursor: wait;
+      h1 {
+        margin: 15px 0 8px;
+        font-size: clamp(30px, 5vw, 46px);
+        line-height: 1.12;
+        letter-spacing: -0.045em;
       }
-      :focus-visible {
-        outline: 3px solid var(--acc);
-        outline-offset: 2px;
+      .gradient {
+        background: linear-gradient(100deg, #a99cff, #7d8cff 55%, #54c9b1);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
       }
-      textarea {
-        width: 100%;
-        min-height: 22rem;
-        background: var(--bg);
-        font:
-          14px/1.6 ui-monospace,
-          monospace;
+      .hero p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 15px;
       }
-      .thumb {
-        position: relative;
+      .workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+        gap: 18px;
+        align-items: stretch;
       }
-      .thumb img {
-        width: 90px;
-        height: 90px;
-        object-fit: cover;
-        border-radius: 10px;
+      .panel {
+        min-width: 0;
         border: 1px solid var(--line);
-        display: block;
+        border-radius: 18px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+        overflow: hidden;
       }
-      .thumb button {
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 17px 19px;
+        border-bottom: 1px solid var(--line);
+      }
+      .panel-title {
+        font-weight: 700;
+        font-size: 14px;
+      }
+      .panel-hint {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .panel-body {
+        padding: 19px;
+      }
+      .dropzone {
+        min-height: 190px;
+        border: 1.5px dashed #7669d8;
+        border-radius: 15px;
+        background: var(--accent-soft);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 24px 16px;
+        cursor: pointer;
+        transition: 0.18s ease;
+      }
+      .dropzone:hover,
+      .dropzone.dragover {
+        border-color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 17%, transparent);
+        transform: translateY(-1px);
+      }
+      .upload-icon {
+        width: 48px;
+        height: 48px;
+        display: grid;
+        place-items: center;
+        border-radius: 15px;
+        background: var(--surface);
+        color: var(--accent);
+        font-size: 23px;
+        margin-bottom: 12px;
+      }
+      .drop-title {
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .drop-sub {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .browse {
+        color: var(--accent);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      #files {
         position: absolute;
-        top: -8px;
-        right: -8px;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .file-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        margin: 18px 0 10px;
+      }
+      .section-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+      .text-btn {
+        border: 0;
+        padding: 3px 0;
+        background: none;
+        color: var(--muted);
+        cursor: pointer;
+        font-size: 12px;
+      }
+      .text-btn:hover {
+        color: var(--danger);
+      }
+      .file-list {
+        display: grid;
+        gap: 8px;
+        max-height: 245px;
+        overflow: auto;
+      }
+      .empty-files {
+        border: 1px dashed var(--line);
+        border-radius: 11px;
+        padding: 17px;
+        color: var(--muted);
+        font-size: 12px;
+        text-align: center;
+      }
+      .file-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 10px;
+        background: var(--surface-2);
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        min-width: 0;
+      }
+      .file-icon {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        flex: 0 0 34px;
+        border-radius: 9px;
+        background: var(--surface-3);
+        font-size: 16px;
+      }
+      .file-meta {
+        min-width: 0;
+        flex: 1;
+      }
+      .file-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .file-size {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .remove-file {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
         width: 28px;
         height: 28px;
-        padding: 0;
+        border-radius: 8px;
+      }
+      .remove-file:hover {
+        background: var(--surface-3);
+        color: var(--danger);
+      }
+      .settings {
+        margin-top: 18px;
+        padding: 15px;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: var(--surface-2);
+      }
+      .settings-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .local-tag {
+        color: var(--success);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .field-label {
+        display: block;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        margin: 0 0 6px;
+      }
+      .field-input {
+        width: 100%;
+        min-height: 40px;
+        padding: 9px 11px;
+        color: var(--text);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        outline: none;
+      }
+      .field-input:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px var(--accent-soft);
+      }
+      .setting-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 11px;
+      }
+      .check-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 13px;
+        color: var(--muted);
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .check-row input {
+        accent-color: var(--accent);
+        width: 15px;
+        height: 15px;
+      }
+      .primary-btn {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 9px;
+        border: 0;
+        border-radius: 11px;
+        min-height: 46px;
+        margin-top: 15px;
+        padding: 10px 15px;
+        background: linear-gradient(110deg, var(--accent), var(--accent-2));
+        color: white;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 9px 22px #6758df35;
+        transition: 0.18s;
+      }
+      .primary-btn:hover:not(:disabled) {
+        filter: brightness(1.08);
+        transform: translateY(-1px);
+      }
+      button:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        transform: none;
+      }
+      .secondary-actions {
+        display: flex;
+        gap: 9px;
+        margin-top: 10px;
+      }
+      .secondary-actions button {
+        flex: 1;
+        min-height: 39px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface-2);
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .secondary-actions button:hover:not(:disabled) {
+        border-color: var(--accent);
+      }
+      .status-wrap {
+        margin-top: 14px;
+      }
+      .status-line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        color: var(--muted);
+        font-size: 11px;
+        min-height: 18px;
+      }
+      .progress-track {
+        height: 5px;
+        background: var(--surface-3);
+        border-radius: 10px;
+        overflow: hidden;
+        margin-top: 8px;
+      }
+      .progress-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), #55c9b2);
+        border-radius: 10px;
+        transition: width 0.2s;
+      }
+      .output-panel {
+        display: flex;
+        flex-direction: column;
+        min-height: 650px;
+      }
+      .output-head-actions {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .tiny-btn {
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        color: var(--muted);
+        border-radius: 8px;
+        padding: 6px 9px;
+        font-size: 11px;
+        cursor: pointer;
+      }
+      .tiny-btn:hover:not(:disabled) {
+        color: var(--text);
+        border-color: var(--accent);
+      }
+      .output-area {
+        display: block;
+        flex: 1;
+        min-height: 530px;
+        width: 100%;
+        resize: vertical;
+        border: 0;
+        outline: 0;
+        padding: 19px;
+        color: var(--text);
+        background: var(--surface);
+        font:
+          12px/1.7 "JetBrains Mono",
+          monospace;
+        tab-size: 2;
+        cursor: text;
+      }
+      .output-area:focus {
+        box-shadow: inset 0 0 0 2px var(--accent);
+      }
+      .output-area::placeholder {
+        color: var(--muted);
+        opacity: 0.75;
+      }
+      .output-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 18px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .privacy-note {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        margin: 19px 2px 0;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .privacy-note strong {
+        color: var(--text);
+      }
+      footer a {
+        color: var(--accent);
+        font-weight: 700;
+        text-decoration: none;
+      }
+      footer a:hover {
+        text-decoration: underline;
+      }
+      footer {
+        text-align: center;
+        margin-top: 28px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .spinner {
+        width: 15px;
+        height: 15px;
+        border: 2px solid #ffffff65;
+        border-top-color: #fff;
         border-radius: 50%;
-        line-height: 1;
+        animation: spin 0.7s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (max-width: 800px) {
+        .workspace {
+          grid-template-columns: 1fr;
+        }
+        .output-panel {
+          min-height: 520px;
+        }
+        .output-area {
+          min-height: 400px;
+        }
+      }
+      @media (max-width: 520px) {
+        .shell {
+          width: min(100% - 22px, 1120px);
+          padding-top: 18px;
+        }
+        header {
+          margin-bottom: 26px;
+        }
+        .brand-caption {
+          display: none;
+        }
+        .hero {
+          margin-bottom: 22px;
+        }
+        .hero p {
+          font-size: 13px;
+        }
+        .panel-head,
+        .panel-body {
+          padding-left: 14px;
+          padding-right: 14px;
+        }
+        .setting-row {
+          grid-template-columns: 1fr;
+        }
+        .output-head-actions .tiny-btn {
+          padding: 6px 7px;
+        }
       }
     </style>
   </head>
   <body>
-    <main>
-      <h1>Image to Markdown</h1>
-      <p class="sub">Turn images into text you can paste into any AI.</p>
-      <div>
-        <input
-          id="files"
-          aria-label="Choose images"
-          type="file"
-          accept="image/*"
-          multiple
-        />
-      </div>
-      <div id="thumbs"></div>
-      <div>
-        <label
-          >Method
-          <select id="mode">
-            <option value="ocr">Free OCR (text only)</option>
-            <option value="ollama">Local AI (Ollama)</option>
-          </select></label
+    <div class="shell">
+      <header>
+        <div class="brand">
+          <div class="brand-mark">M</div>
+          <div>
+            <div class="brand-name">Markdown Studio</div>
+            <div class="brand-caption">
+              Image & PDF transcription with local AI
+            </div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="eyebrow"
+            ><span class="pulse"></span> Ollama powered</span
+          >
+          <button
+            class="icon-btn"
+            id="themeToggle"
+            type="button"
+            aria-label="Toggle color theme"
+            title="Toggle theme"
+          >
+            ☼
+          </button>
+        </div>
+      </header>
+
+      <section class="hero">
+        <div class="eyebrow">YOUR FILES · YOUR LOCAL AI · YOUR MARKDOWN</div>
+        <h1>Turn documents into <span class="gradient">Markdown.</span></h1>
+        <p>
+          Convert screenshots, images and PDF pages into clean, structured
+          Markdown using Ollama on your computer.
+        </p>
+      </section>
+
+      <main class="workspace">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Upload files</div>
+              <div class="panel-hint">Add images or PDF documents</div>
+            </div>
+            <span class="local-tag">● Local processing</span>
+          </div>
+          <div class="panel-body">
+            <label class="dropzone" id="dropzone" for="files">
+              <span class="upload-icon">↥</span>
+              <span class="drop-title">Drop your files here</span>
+              <span class="drop-sub"
+                >or <span class="browse">browse files</span></span
+              >
+              <span class="drop-sub" style="margin-top: 10px"
+                >PNG · JPG · WEBP · PDF</span
+              >
+            </label>
+            <input
+              id="files"
+              type="file"
+              accept="image/*,.pdf,application/pdf"
+              multiple
+            />
+
+            <div class="file-toolbar">
+              <span class="section-label"
+                >Selected files <span id="fileCount">(0)</span></span
+              >
+              <button class="text-btn" id="clearFiles" type="button">
+                Remove all
+              </button>
+            </div>
+            <div class="file-list" id="fileList">
+              <div class="empty-files">
+                Your selected files will appear here.
+              </div>
+            </div>
+
+            <div class="settings">
+              <div class="settings-heading">
+                <span>Conversion settings</span>
+                <span class="local-tag">OLLAMA ONLY</span>
+              </div>
+              <div class="setting-row">
+                <label>
+                  <span class="field-label">Ollama model</span>
+                  <input
+                    class="field-input"
+                    id="model"
+                    value="qwen2.5vl:3b"
+                    spellcheck="false"
+                  />
+                </label>
+                <label>
+                  <span class="field-label">Ollama endpoint</span>
+                  <input
+                    class="field-input"
+                    id="endpoint"
+                    value="http://localhost:11434"
+                    spellcheck="false"
+                  />
+                </label>
+              </div>
+              <label class="check-row">
+                <input type="checkbox" id="enhance" checked />
+                Enhance image contrast before sending to Ollama
+              </label>
+            </div>
+
+            <button class="primary-btn" id="convert" type="button">
+              <span id="convertIcon">✦</span
+              ><span id="convertText">Convert to Markdown</span>
+            </button>
+            <div class="secondary-actions">
+              <button id="checkOllama" type="button">
+                Test Ollama connection
+              </button>
+              <button id="clearAll" type="button">Clear workspace</button>
+            </div>
+            <div class="status-wrap" aria-live="polite">
+              <div class="status-line">
+                <span id="status"
+                  >Ready. Select images or PDF files to begin.</span
+                ><span id="progressText"></span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-bar" id="progress"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel output-panel">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Markdown output</div>
+              <div class="panel-hint">
+                Click inside to edit your Markdown before copying or downloading
+              </div>
+            </div>
+            <div class="output-head-actions">
+              <button class="tiny-btn" id="copy" type="button">Copy</button>
+              <button class="tiny-btn" id="download" type="button">
+                ↓ .md
+              </button>
+            </div>
+          </div>
+          <textarea
+            class="output-area"
+            id="output"
+            spellcheck="false"
+            aria-label="Editable Markdown output"
+            placeholder="Your Markdown result will appear here...
+
+Upload an image or PDF, then click “Convert to Markdown”.
+
+For PDFs, each page is rendered as an image and processed by your local Ollama vision model."
+          ></textarea>
+          <div class="output-foot">
+            <span id="outputInfo">0 characters</span>
+            <span>Markdown · UTF-8</span>
+          </div>
+        </section>
+      </main>
+
+      <div class="privacy-note">
+        <span>ⓘ</span>
+        <span
+          ><strong>How it works:</strong> Files are processed in your browser
+          and sent to the Ollama server address you configure. GitHub Pages does
+          not host or process your files. Your computer must be on, Ollama must
+          be running, and its CORS settings must allow this website.</span
         >
-        <label
-          >OCR language
-          <select id="lang">
-            <option value="eng">English</option>
-            <option value="ben">Bangla</option>
-            <option value="eng+ben">English + Bangla</option>
-          </select></label
-        >
-        <label>Ollama model <input id="model" value="qwen2.5vl:3b" /></label>
       </div>
-      <div>
-        <button id="go">Convert</button> <button id="clear">Clear all</button>
-        <label style="flex: none"
-          ><input
-            type="checkbox"
-            id="enhance"
-            checked
-            style="display: inline; width: auto"
-          />
-          Enhance image</label
+      <footer>
+        Markdown Studio · Powered by Ollama · No cloud AI API required<br /><span
+          style="display: inline-block; margin-top: 7px"
+          >Created by
+          <a
+            href="https://github.com/md-khadimul-islam"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Md. Khadimul Islam</a
+          ></span
         >
-        <button id="copy">Copy</button>
-        <button id="save">Download README.md</button>
-      </div>
-      <p id="status" role="status"></p>
-      <textarea id="out" aria-label="Markdown result"></textarea>
-    </main>
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+      </footer>
+    </div>
+
+    <!-- PDF.js is used only to render PDF pages as images. All recognition is done by Ollama. -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
+      "use strict";
+
       const $ = (id) => document.getElementById(id);
-      const say = (t) => ($("status").textContent = t);
-      let picked = [],
-        busy = false;
-      function draw() {
-        $("thumbs").textContent = "";
-        picked.forEach((f, i) => {
-          const box = document.createElement("span"),
-            img = new Image(),
-            x = document.createElement("button");
-          box.className = "thumb";
-          img.src = URL.createObjectURL(f);
-          img.onload = () => URL.revokeObjectURL(img.src);
-          img.alt = f.name;
-          x.type = "button";
-          x.textContent = "×";
-          x.setAttribute("aria-label", "Remove " + f.name);
-          x.onclick = () => {
-            if (!busy) {
-              picked.splice(i, 1);
-              draw();
-            }
-          };
-          box.append(img, x);
-          $("thumbs").append(box);
-        });
-        say(picked.length + " image(s) selected.");
+      let selectedFiles = [];
+      let busy = false;
+
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       }
-      $("files").onchange = (e) => {
-        if (!busy) picked.push(...e.target.files);
-        e.target.value = "";
-        draw();
-      };
-      async function clean(file) {
-        const img = await createImageBitmap(file);
-        const k = Math.max(1, Math.min(3, 2400 / img.width));
-        const c = document.createElement("canvas");
-        c.width = img.width * k;
-        c.height = img.height * k;
-        const g = c.getContext("2d");
-        g.fillStyle = "#fff";
-        g.fillRect(0, 0, c.width, c.height);
-        g.drawImage(img, 0, 0, c.width, c.height);
-        const d = g.getImageData(0, 0, c.width, c.height),
-          p = d.data;
-        let sum = 0;
-        for (let i = 0; i < p.length; i += 4) {
-          const v = 0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2];
-          p[i] = p[i + 1] = p[i + 2] = v;
-          sum += v;
+
+      function setStatus(message, progress = null) {
+        $("status").textContent = message;
+        if (progress !== null) {
+          $("progress").style.width =
+            Math.max(0, Math.min(100, progress)) + "%";
         }
-        if (sum / (p.length / 4) < 110)
-          for (let i = 0; i < p.length; i += 4)
-            p[i] = p[i + 1] = p[i + 2] = 255 - p[i];
-        g.putImageData(d, 0, 0);
-        return c;
-      }
-      async function base64(file) {
-        const img = await createImageBitmap(file);
-        const c = document.createElement("canvas");
-        c.width = img.width;
-        c.height = img.height;
-        c.getContext("2d").drawImage(img, 0, 0);
-        return c.toDataURL("image/png").split(",")[1];
       }
 
-      async function askOllama(file) {
-        const model = $("model").value.trim() || "qwen2.5vl:3b";
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + " B";
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      }
 
-        const prompt = `Convert the supplied screenshot into accurate Markdown.
+      function renderFiles() {
+        const list = $("fileList");
+        list.replaceChildren();
+        $("fileCount").textContent = `(${selectedFiles.length})`;
+        if (!selectedFiles.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-files";
+          empty.textContent = "Your selected files will appear here.";
+          list.append(empty);
+          return;
+        }
+        selectedFiles.forEach((file, index) => {
+          const item = document.createElement("div");
+          item.className = "file-item";
+          const icon = document.createElement("span");
+          icon.className = "file-icon";
+          icon.textContent = isPdf(file) ? "▤" : "▧";
+          const meta = document.createElement("div");
+          meta.className = "file-meta";
+          const name = document.createElement("div");
+          name.className = "file-name";
+          name.textContent = file.name;
+          name.title = file.name;
+          const size = document.createElement("div");
+          size.className = "file-size";
+          size.textContent = `${isPdf(file) ? "PDF document" : "Image"} · ${formatBytes(file.size)}`;
+          meta.append(name, size);
+          const remove = document.createElement("button");
+          remove.className = "remove-file";
+          remove.type = "button";
+          remove.textContent = "×";
+          remove.title = "Remove file";
+          remove.setAttribute("aria-label", `Remove ${file.name}`);
+          remove.disabled = busy;
+          remove.addEventListener("click", () => {
+            if (busy) return;
+            selectedFiles.splice(index, 1);
+            renderFiles();
+          });
+          item.append(icon, meta, remove);
+          list.append(item);
+        });
+      }
 
-          ROLE:
-          You are an OCR and screenshot transcription engine, not a summarizer.
+      function isPdf(file) {
+        return (
+          file.type === "application/pdf" ||
+          file.name.toLowerCase().endsWith(".pdf")
+        );
+      }
 
-          1. TEXT RECOGNITION
-          - Extract all readable visible text.
-          - Preserve exact wording, spelling, capitalization, punctuation and numbers.
-          - Read in visual order: top to bottom, left to right.
-          - Never invent missing text or correct spelling.
-          - Use [unclear] only for genuinely unreadable text.
-          - Do not include content outside the visible screenshot.
+      function addFiles(files) {
+        if (busy) return;
+        const accepted = Array.from(files).filter(
+          (file) => isPdf(file) || file.type.startsWith("image/"),
+        );
+        const rejected = files.length - accepted.length;
+        selectedFiles.push(...accepted);
+        renderFiles();
+        if (rejected)
+          setStatus(
+            `${rejected} unsupported file(s) skipped. Images and PDFs only.`,
+          );
+        else setStatus(`${accepted.length} file(s) added. Ready to convert.`);
+        $("progress").style.width = "0%";
+      }
 
-          2. LAYOUT RECOGNITION
-          - Preserve the actual visual grouping and reading order.
-          - Do not confuse nearby elements with parent-child relationships.
-          - Horizontal tabs belong on one line, separated by |.
-          - Window titles should be headings when appropriate.
-          - Use headings only for actual section headings.
-          - Use lists for actual lists or clearly grouped settings.
-          - Use tables only when the screenshot contains a genuine table.
-          - Keep buttons together, separated by |.
-          - Keep labels beside their corresponding values.
-          - Preserve checkbox states only when clearly visible.
-          - Never move settings into unrelated sections.
+      $("files").addEventListener("change", (event) => {
+        addFiles(Array.from(event.target.files || []));
+        event.target.value = "";
+      });
 
-          3. MARKDOWN FORMATTING
-          - Use simple, readable Markdown.
-          - Avoid unnecessary headings and nested lists.
-          - Do not turn an entire interface into a table.
-          - Do not add descriptions unless a visual element needs explanation.
-          - Do not repeat text.
+      const dropzone = $("dropzone");
+      ["dragenter", "dragover"].forEach((type) =>
+        dropzone.addEventListener(type, (event) => {
+          event.preventDefault();
+          dropzone.classList.add("dragover");
+        }),
+      );
+      ["dragleave", "drop"].forEach((type) =>
+        dropzone.addEventListener(type, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove("dragover");
+        }),
+      );
+      dropzone.addEventListener("drop", (event) =>
+        addFiles(Array.from(event.dataTransfer.files || [])),
+      );
 
-          4. STRICT OUTPUT
-          - Output Markdown only.
-          - Never output HTML, XML or JSX.
-          - Never output source code.
-          - Never wrap the answer in a code fence.
-          - No introduction, conclusion or explanation.
-          - Do not guess the layout or missing information.
+      function setBusy(value) {
+        busy = value;
+        $("convert").disabled = value;
+        $("checkOllama").disabled = value;
+        $("clearFiles").disabled = value;
+        $("clearAll").disabled = value;
+        $("files").disabled = value;
+        $("convertIcon").innerHTML = value
+          ? '<span class="spinner"></span>'
+          : "✦";
+        $("convertText").textContent = value
+          ? "Converting…"
+          : "Convert to Markdown";
+        renderFiles();
+      }
 
-          PRIORITY:
-          First preserve the screenshot's actual text and layout.
-          Then format it using the simplest appropriate Markdown.
+      function endpointBase() {
+        return $("endpoint").value.trim().replace(/\/+$/, "");
+      }
 
-          Return the transcription only.`;
+      async function testConnection() {
+        const base = endpointBase();
+        if (!base) throw new Error("Enter your Ollama endpoint.");
+        const response = await fetch(base + "/api/tags");
+        if (!response.ok)
+          throw new Error(`Ollama returned HTTP ${response.status}.`);
+        const data = await response.json();
+        return Array.isArray(data.models) ? data.models : [];
+      }
 
-        const res = await fetch("http://localhost:11434/api/generate", {
+      $("checkOllama").addEventListener("click", async () => {
+        $("checkOllama").disabled = true;
+        setStatus("Checking Ollama connection…");
+        try {
+          const models = await testConnection();
+          const modelName = $("model").value.trim();
+          const found = models.some(
+            (item) => item.name === modelName || item.model === modelName,
+          );
+          setStatus(
+            found
+              ? `Connected. Model "${modelName}" is installed.`
+              : `Connected, but "${modelName}" was not found in the installed model list.`,
+          );
+        } catch (error) {
+          setStatus(
+            `Connection failed: ${error.message}. Check Ollama and OLLAMA_ORIGINS.`,
+          );
+        } finally {
+          $("checkOllama").disabled = false;
+        }
+      });
+
+      async function canvasFromImage(file) {
+        const bitmap = await createImageBitmap(file);
+        const maxDimension = 2200;
+        const scale = Math.min(
+          1,
+          maxDimension / Math.max(bitmap.width, bitmap.height),
+        );
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        if ($("enhance").checked) enhanceCanvas(canvas, context);
+        return canvas;
+      }
+
+      function enhanceCanvas(canvas, context) {
+        const image = context.getImageData(0, 0, canvas.width, canvas.height);
+        const pixels = image.data;
+        let total = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const gray =
+            0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+          pixels[i] = pixels[i + 1] = pixels[i + 2] = gray;
+          total += gray;
+        }
+        if (total / (pixels.length / 4) < 110) {
+          for (let i = 0; i < pixels.length; i += 4) {
+            pixels[i] = pixels[i + 1] = pixels[i + 2] = 255 - pixels[i];
+          }
+        }
+        context.putImageData(image, 0, 0);
+      }
+
+      async function canvasToBase64(canvas) {
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/jpeg", 0.88),
+        );
+        if (!blob) throw new Error("Could not prepare an image for Ollama.");
+        return await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1]);
+          reader.onerror = () =>
+            reject(new Error("Could not read prepared image."));
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      const transcriptionPrompt = `Convert the supplied image into accurate Markdown.
+
+        ROLE:
+        You are an OCR and document transcription engine, not a summarizer.
+
+        1. TEXT RECOGNITION
+        - Extract all readable visible text.
+        - Preserve exact wording, spelling, capitalization, punctuation, numbers and symbols.
+        - Read in visual order: top to bottom, left to right.
+        - Never invent missing text or silently correct spelling.
+        - Use [unclear] only for genuinely unreadable text.
+        - Do not add content that is not visible in the image.
+
+        2. LAYOUT RECOGNITION
+        - Preserve the actual visual grouping and reading order.
+        - Preserve headings, paragraphs, lists, code, tables and form layouts where visible.
+        - Use Markdown tables only when the source contains a genuine table.
+        - Keep labels beside their corresponding values.
+        - Preserve checkbox states only when clearly visible.
+        - Do not turn an entire interface or page into a table.
+        - Do not summarize or omit repeated content.
+
+        3. MARKDOWN FORMATTING
+        - Use simple, readable Markdown.
+        - Use headings only for actual headings.
+        - Avoid unnecessary nested lists and invented descriptions.
+        - Preserve line breaks and grouping when they carry meaning.
+
+        4. STRICT OUTPUT
+        - Output Markdown only.
+        - Never output HTML, XML or JSX.
+        - Never wrap the answer in a code fence.
+        - No introduction, conclusion or explanation.
+        - Do not guess unreadable content.
+
+        PRIORITY:
+        Preserve the source's actual text and structure first, then use the simplest appropriate Markdown.
+        Return the transcription only.`;
+
+      async function askOllama(base64Image) {
+        const model = $("model").value.trim();
+        if (!model) throw new Error("Enter an Ollama model name.");
+        const response = await fetch(endpointBase() + "/api/generate", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             model,
-            prompt,
-            images: [await base64(file)],
+            prompt: transcriptionPrompt,
+            images: [base64Image],
             stream: false,
             options: {
               temperature: 0.1,
@@ -343,97 +1102,230 @@
               repeat_penalty: 1.1,
               repeat_last_n: 64,
               num_ctx: 4096,
-              num_predict: 2048,
+              num_predict: 3072,
             },
           }),
         });
-
-        const data = await res.json();
-
-        if (!res.ok) {
-          throw new Error(data.error || `Ollama error: ${res.status}`);
+        let data;
+        try {
+          data = await response.json();
+        } catch {
+          throw new Error(
+            `Ollama returned an invalid response (HTTP ${response.status}).`,
+          );
         }
-
-        if (!data.response || !data.response.trim()) {
+        if (!response.ok)
+          throw new Error(
+            data.error || `Ollama error: HTTP ${response.status}`,
+          );
+        if (!data.response || !data.response.trim())
           throw new Error("Ollama returned an empty response.");
-        }
-
-        let output = data.response.trim();
-
-        // Remove an accidental outer Markdown code fence.
-        output = output.replace(
-          /^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i,
-          "$1",
-        );
-
-        // Normalize line endings and excessive blank lines.
-        output = output
+        return data.response
+          .trim()
+          .replace(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i, "$1")
           .replace(/\r\n/g, "\n")
           .replace(/\n{3,}/g, "\n\n")
           .trim();
-
-        return output;
       }
 
-      $("go").onclick = async () => {
-        const files = picked.slice();
-        if (!files.length) return say("Choose at least one image.");
-        $("go").disabled = true;
-        busy = true;
-        $("out").value = "";
-        let worker;
+      async function processImage(file) {
+        const canvas = await canvasFromImage(file);
+        return await askOllama(await canvasToBase64(canvas));
+      }
+
+      async function processPdf(file, onPage) {
+        if (!window.pdfjsLib)
+          throw new Error(
+            "PDF.js failed to load. Check your internet connection and reload the page.",
+          );
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+        const pages = [];
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+          onPage(pageNumber, pdf.numPages);
+          const page = await pdf.getPage(pageNumber);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.max(
+            0.5,
+            Math.min(
+              2,
+              1900 / Math.max(baseViewport.width, baseViewport.height),
+            ),
+          );
+          const viewport = page.getViewport({ scale });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          const context = canvas.getContext("2d", {
+            alpha: false,
+            willReadFrequently: true,
+          });
+          context.fillStyle = "#fff";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: context, viewport }).promise;
+          if ($("enhance").checked) enhanceCanvas(canvas, context);
+          const markdown = await askOllama(await canvasToBase64(canvas));
+          pages.push(`## ${file.name} — Page ${pageNumber}\n\n${markdown}`);
+          page.cleanup();
+          canvas.width = canvas.height = 1;
+        }
+        return pages.join("\n\n");
+      }
+
+      $("convert").addEventListener("click", async () => {
+        if (busy) return;
+        if (!selectedFiles.length) {
+          setStatus("Choose at least one image or PDF file first.");
+          return;
+        }
+        const files = selectedFiles.slice();
+        setBusy(true);
+        $("output").value = "";
+        updateOutputInfo();
+        $("progressText").textContent = "";
+        $("progress").style.width = "0%";
         try {
-          if ($("mode").value === "ocr") {
-            say("Loading OCR…");
-            worker = await Tesseract.createWorker($("lang").value);
+          // Check the local service before processing the selected files.
+          setStatus("Connecting to Ollama…");
+          await testConnection();
+          const modelName = $("model").value.trim();
+          const allResults = [];
+          let completedUnits = 0;
+          let totalUnits = files.length;
+          // Read PDFs once to determine the total number of pages for progress reporting.
+          const pdfPageCounts = new Map();
+          for (const file of files) {
+            if (isPdf(file)) {
+              if (!window.pdfjsLib)
+                throw new Error(
+                  "PDF.js failed to load. Check your internet connection and reload the page.",
+                );
+              const doc = await pdfjsLib.getDocument({
+                data: new Uint8Array(await file.arrayBuffer()),
+              }).promise;
+              pdfPageCounts.set(file, doc.numPages);
+              totalUnits += doc.numPages - 1;
+              await doc.destroy();
+            }
           }
-          for (let i = 0; i < files.length; i++) {
-            say("Reading image " + (i + 1) + " of " + files.length + "…");
-            const text = worker
-              ? (
-                  await worker.recognize(
-                    $("enhance").checked ? await clean(files[i]) : files[i],
-                  )
-                ).data.text
-              : await askOllama(files[i]);
-            $("out").value +=
-              "## " + files[i].name + "\n\n" + text.trim() + "\n\n";
+          for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
+            const file = files[fileIndex];
+            if (isPdf(file)) {
+              const result = await processPdf(file, (page, total) => {
+                const current = completedUnits + page;
+                $("progressText").textContent = `${current} / ${totalUnits}`;
+                setStatus(
+                  `Processing ${file.name} · page ${page} of ${total} with ${modelName}…`,
+                  ((completedUnits + (page - 1) / total) / totalUnits) * 100,
+                );
+              });
+              allResults.push(result);
+              completedUnits += pdfPageCounts.get(file);
+            } else {
+              $("progressText").textContent =
+                `${completedUnits + 1} / ${totalUnits}`;
+              setStatus(
+                `Processing image ${fileIndex + 1} of ${files.length}: ${file.name}…`,
+                (completedUnits / totalUnits) * 100,
+              );
+              const result = await processImage(file);
+              allResults.push(`## ${file.name}\n\n${result}`);
+              completedUnits++;
+            }
+            $("output").value = allResults.join("\n\n");
+            updateOutputInfo();
+            setStatus(
+              `Processed ${file.name}.`,
+              (completedUnits / totalUnits) * 100,
+            );
           }
-          say("Done.");
-        } catch (e) {
-          say(
-            "Failed: " +
-              (e.message || e) +
-              ($("mode").value === "ollama"
-                ? ". Check that Ollama is running, the model is installed and OLLAMA_ORIGINS allows this site."
-                : ""),
+          $("progressText").textContent = `${totalUnits} / ${totalUnits}`;
+          setStatus("Conversion completed successfully.", 100);
+        } catch (error) {
+          console.error(error);
+          const detail = error && error.message ? error.message : String(error);
+          setStatus(
+            `Conversion failed: ${detail}. Check that Ollama is running, the model is installed, and OLLAMA_ORIGINS allows this GitHub Pages origin.`,
           );
         } finally {
-          if (worker) await worker.terminate();
-          $("go").disabled = false;
-          busy = false;
+          setBusy(false);
         }
-      };
-      $("clear").onclick = () => {
+      });
+
+      function updateOutputInfo() {
+        const value = $("output").value;
+        $("outputInfo").textContent =
+          `${value.length.toLocaleString()} characters · ${value ? value.split(/\s+/).filter(Boolean).length.toLocaleString() + " words" : "0 words"}`;
+      }
+      $("output").addEventListener("input", updateOutputInfo);
+
+      $("copy").addEventListener("click", async () => {
+        const value = $("output").value;
+        if (!value) {
+          setStatus("There is no Markdown output to copy.");
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(value);
+          setStatus("Markdown copied to clipboard.");
+        } catch {
+          $("output").select();
+          setStatus(
+            "Clipboard access was blocked. Press Ctrl+C to copy the selected text.",
+          );
+        }
+      });
+
+      $("download").addEventListener("click", () => {
+        const value = $("output").value;
+        if (!value) {
+          setStatus("There is no Markdown output to download.");
+          return;
+        }
+        const blob = new Blob([value], { type: "text/markdown;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "README.md";
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setStatus("README.md download started.");
+      });
+
+      function clearWorkspace() {
         if (busy) return;
-        picked = [];
-        draw();
-        $("out").value = "";
-        say("Cleared.");
-      };
-      $("copy").onclick = () =>
-        navigator.clipboard.writeText($("out").value).then(
-          () => say("Copied."),
-          () => say("Select the text and copy it."),
-        );
-      $("save").onclick = () => {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(
-          new Blob([$("out").value], { type: "text/markdown" }),
-        );
-        a.download = "README.md";
-        a.click();
-      };
+        selectedFiles = [];
+        $("output").value = "";
+        $("progressText").textContent = "";
+        $("progress").style.width = "0%";
+        renderFiles();
+        updateOutputInfo();
+        setStatus("Workspace cleared.");
+      }
+      $("clearFiles").addEventListener("click", () => {
+        if (busy) return;
+        selectedFiles = [];
+        renderFiles();
+        setStatus("Selected files removed.");
+      });
+      $("clearAll").addEventListener("click", clearWorkspace);
+
+      $("themeToggle").addEventListener("click", () => {
+        const light = document.documentElement.dataset.theme !== "light";
+        document.documentElement.dataset.theme = light ? "light" : "dark";
+        $("themeToggle").textContent = light ? "☾" : "☼";
+        $("themeToggle").title = light
+          ? "Switch to dark theme"
+          : "Switch to light theme";
+        document.querySelector('meta[name="theme-color"]').content = light
+          ? "#f3f5fb"
+          : "#0b0e14";
+      });
+
+      renderFiles();
+      updateOutputInfo();
     </script>
   </body>
 </html>
