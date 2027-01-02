@@ -582,6 +582,38 @@
         color: var(--muted);
         font-size: 11px;
       }
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        max-width: calc(100vw - 32px);
+        padding: 12px 17px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-2);
+        color: var(--text);
+        box-shadow: var(--shadow);
+        font-size: 13px;
+        font-weight: 600;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 12px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      .toast-icon {
+        color: var(--success);
+        font-size: 16px;
+      }
       .spinner {
         width: 15px;
         height: 15px;
@@ -811,6 +843,10 @@ For PDFs, each page is rendered as an image and processed by your local Ollama v
           be running, and its CORS settings must allow this website.</span
         >
       </div>
+      <div id="toast" class="toast" role="status" aria-live="polite">
+        <span class="toast-icon">✓</span
+        ><span id="toastMessage">Copied to clipboard!</span>
+      </div>
       <footer>
         Markdown Studio · Powered by Ollama · No cloud AI API required<br /><span
           style="display: inline-block; margin-top: 7px"
@@ -837,6 +873,19 @@ For PDFs, each page is rendered as an image and processed by your local Ollama v
       if (window.pdfjsLib) {
         pdfjsLib.GlobalWorkerOptions.workerSrc =
           "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+
+      let toastTimer;
+      function showToast(message, isError = false) {
+        const toast = $("toast");
+        $("toastMessage").textContent = message;
+        toast.querySelector(".toast-icon").textContent = isError ? "!" : "✓";
+        toast.querySelector(".toast-icon").style.color = isError
+          ? "var(--danger)"
+          : "var(--success)";
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
       }
 
       function setStatus(message, progress = null) {
@@ -1048,42 +1097,42 @@ For PDFs, each page is rendered as an image and processed by your local Ollama v
 
       const transcriptionPrompt = `Convert the supplied image into accurate Markdown.
 
-        ROLE:
-        You are an OCR and document transcription engine, not a summarizer.
+ROLE:
+You are an OCR and document transcription engine, not a summarizer.
 
-        1. TEXT RECOGNITION
-        - Extract all readable visible text.
-        - Preserve exact wording, spelling, capitalization, punctuation, numbers and symbols.
-        - Read in visual order: top to bottom, left to right.
-        - Never invent missing text or silently correct spelling.
-        - Use [unclear] only for genuinely unreadable text.
-        - Do not add content that is not visible in the image.
+1. TEXT RECOGNITION
+- Extract all readable visible text.
+- Preserve exact wording, spelling, capitalization, punctuation, numbers and symbols.
+- Read in visual order: top to bottom, left to right.
+- Never invent missing text or silently correct spelling.
+- Use [unclear] only for genuinely unreadable text.
+- Do not add content that is not visible in the image.
 
-        2. LAYOUT RECOGNITION
-        - Preserve the actual visual grouping and reading order.
-        - Preserve headings, paragraphs, lists, code, tables and form layouts where visible.
-        - Use Markdown tables only when the source contains a genuine table.
-        - Keep labels beside their corresponding values.
-        - Preserve checkbox states only when clearly visible.
-        - Do not turn an entire interface or page into a table.
-        - Do not summarize or omit repeated content.
+2. LAYOUT RECOGNITION
+- Preserve the actual visual grouping and reading order.
+- Preserve headings, paragraphs, lists, code, tables and form layouts where visible.
+- Use Markdown tables only when the source contains a genuine table.
+- Keep labels beside their corresponding values.
+- Preserve checkbox states only when clearly visible.
+- Do not turn an entire interface or page into a table.
+- Do not summarize or omit repeated content.
 
-        3. MARKDOWN FORMATTING
-        - Use simple, readable Markdown.
-        - Use headings only for actual headings.
-        - Avoid unnecessary nested lists and invented descriptions.
-        - Preserve line breaks and grouping when they carry meaning.
+3. MARKDOWN FORMATTING
+- Use simple, readable Markdown.
+- Use headings only for actual headings.
+- Avoid unnecessary nested lists and invented descriptions.
+- Preserve line breaks and grouping when they carry meaning.
 
-        4. STRICT OUTPUT
-        - Output Markdown only.
-        - Never output HTML, XML or JSX.
-        - Never wrap the answer in a code fence.
-        - No introduction, conclusion or explanation.
-        - Do not guess unreadable content.
+4. STRICT OUTPUT
+- Output Markdown only.
+- Never output HTML, XML or JSX.
+- Never wrap the answer in a code fence.
+- No introduction, conclusion or explanation.
+- Do not guess unreadable content.
 
-        PRIORITY:
-        Preserve the source's actual text and structure first, then use the simplest appropriate Markdown.
-        Return the transcription only.`;
+PRIORITY:
+Preserve the source's actual text and structure first, then use the simplest appropriate Markdown.
+Return the transcription only.`;
 
       async function askOllama(base64Image) {
         const model = $("model").value.trim();
@@ -1263,16 +1312,28 @@ For PDFs, each page is rendered as an image and processed by your local Ollama v
         const value = $("output").value;
         if (!value) {
           setStatus("There is no Markdown output to copy.");
+          showToast("Nothing to copy yet.", true);
           return;
         }
         try {
-          await navigator.clipboard.writeText(value);
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(value);
+          } else {
+            const output = $("output");
+            output.focus();
+            output.select();
+            const copied = document.execCommand("copy");
+            output.setSelectionRange(output.value.length, output.value.length);
+            if (!copied) throw new Error("Copy command was not successful");
+          }
           setStatus("Markdown copied to clipboard.");
-        } catch {
-          $("output").select();
+          showToast("Copied to clipboard!");
+        } catch (error) {
+          console.error("Clipboard copy failed:", error);
           setStatus(
-            "Clipboard access was blocked. Press Ctrl+C to copy the selected text.",
+            "Clipboard access was blocked. Select the Markdown and press Ctrl+C.",
           );
+          showToast("Copy failed. Please press Ctrl+C.", true);
         }
       });
 
